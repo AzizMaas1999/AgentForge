@@ -1,5 +1,4 @@
 import pytest
-
 from langchain_core.language_models.fake_chat_models import (
     FakeListChatModel,
 )
@@ -27,9 +26,7 @@ def make_task(
         assigned_to=AgentRole.DEVELOPER,
         dependencies=dependencies or [],
         priority=priority,
-        acceptance_criteria=[
-            "Feature is implemented correctly."
-        ],
+        acceptance_criteria=["Feature is implemented correctly."],
     )
 
 
@@ -48,27 +45,21 @@ def make_plan(tasks):
 
 def test_manager_agent():
 
-    expected_plan = make_plan([
-        make_task("T1"),
-        make_task("T2", ["T1"]),
-        make_task("T3", ["T2"]),
-    ])
-
-    fake_model = FakeListChatModel(
-        responses=[
-            expected_plan.model_dump_json()
+    expected_plan = make_plan(
+        [
+            make_task("T1"),
+            make_task("T2", ["T1"]),
+            make_task("T3", ["T2"]),
         ]
     )
 
+    fake_model = FakeListChatModel(responses=[expected_plan.model_dump_json()])
+
     client = LLMClient(model=fake_model)
 
-    manager = ManagerAgent(
-        llm_client=client
-    )
+    manager = ManagerAgent(llm_client=client)
 
-    plan, metrics = manager.run(
-        "Build a simple REST API."
-    )
+    plan, metrics = manager.run("Build a simple REST API.")
 
     assert isinstance(plan, ProjectPlan)
     assert plan.project_name == "Test API"
@@ -79,10 +70,12 @@ def test_manager_agent():
 
 def test_valid_project_plan():
 
-    plan = make_plan([
-        make_task("T1"),
-        make_task("T2", ["T1"]),
-    ])
+    plan = make_plan(
+        [
+            make_task("T1"),
+            make_task("T2", ["T1"]),
+        ]
+    )
 
     assert len(plan.tasks) == 2
 
@@ -93,11 +86,12 @@ def test_duplicate_task_ids():
         ValidationError,
         match="Duplicate task IDs",
     ):
-
-        make_plan([
-            make_task("T1"),
-            make_task("T1"),
-        ])
+        make_plan(
+            [
+                make_task("T1"),
+                make_task("T1"),
+            ]
+        )
 
 
 def test_unknown_dependency():
@@ -106,10 +100,11 @@ def test_unknown_dependency():
         ValidationError,
         match="unknown task",
     ):
-
-        make_plan([
-            make_task("T1", ["T99"]),
-        ])
+        make_plan(
+            [
+                make_task("T1", ["T99"]),
+            ]
+        )
 
 
 def test_self_dependency():
@@ -118,10 +113,11 @@ def test_self_dependency():
         ValidationError,
         match="cannot depend on itself",
     ):
-
-        make_plan([
-            make_task("T1", ["T1"]),
-        ])
+        make_plan(
+            [
+                make_task("T1", ["T1"]),
+            ]
+        )
 
 
 def test_circular_dependency():
@@ -130,12 +126,13 @@ def test_circular_dependency():
         ValidationError,
         match="Circular task dependencies",
     ):
-
-        make_plan([
-            make_task("T1", ["T3"]),
-            make_task("T2", ["T1"]),
-            make_task("T3", ["T2"]),
-        ])
+        make_plan(
+            [
+                make_task("T1", ["T3"]),
+                make_task("T2", ["T1"]),
+                make_task("T3", ["T2"]),
+            ]
+        )
 
 
 def test_duplicate_dependencies():
@@ -144,8 +141,9 @@ def test_duplicate_dependencies():
         ValidationError,
         match="duplicate dependencies",
     ):
-
-        make_plan([
-            make_task("T1"),
-            make_task("T2", ["T1", "T1"]),
-        ])
+        make_plan(
+            [
+                make_task("T1"),
+                make_task("T2", ["T1", "T1"]),
+            ]
+        )

@@ -96,3 +96,27 @@ class ProjectPlan(BaseModel):
             raise ValueError("Circular task dependencies detected.") from exc
 
         return self
+
+
+class GeneratedFile(BaseModel):
+    path: str = Field(
+        min_length=1,
+        max_length=240,
+    )
+
+    content: str = Field(
+        max_length=50000,
+    )
+
+
+class DeveloperOutput(BaseModel):
+    task_id: str = Field(pattern=r"^T[1-9][0-9]*$")
+
+    summary: str = Field(min_length=1)
+
+    files: list[GeneratedFile] = Field(
+        min_length=1,
+        max_length=8,
+    )
+
+    notes: list[str] = Field(default_factory=list)

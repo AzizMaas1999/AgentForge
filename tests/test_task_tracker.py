@@ -60,10 +60,7 @@ def test_dependency_unlocking(tracker):
     tracker.start_task("T1")
     tracker.complete_task("T1")
 
-    ready_ids = [
-        task.id
-        for task in tracker.get_ready_tasks()
-    ]
+    ready_ids = [task.id for task in tracker.get_ready_tasks()]
 
     assert ready_ids == ["T3", "T2"]
 
@@ -103,7 +100,6 @@ def test_failed_task(tracker):
 def test_complete_project(tracker):
 
     while not tracker.is_complete():
-
         task = tracker.get_next_task()
 
         assert task is not None
