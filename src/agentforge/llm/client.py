@@ -34,6 +34,11 @@ class LLMClient:
 
         self.model_name = settings.llm_model
 
+        extra_body = {}
+
+        if settings.llm_model == "nvidia/nemotron-3.5-lightning-30b-a3b":
+            extra_body["reasoning_budget"] = settings.llm_reasoning_budget
+
         self.model = ChatOpenAI(
             model=settings.llm_model,
             api_key=settings.llm_api_key.get_secret_value(),
@@ -42,6 +47,7 @@ class LLMClient:
             max_tokens=settings.llm_max_tokens,
             timeout=settings.llm_timeout,
             max_retries=settings.llm_max_retries,
+            extra_body=extra_body,
         )
 
     def generate(
@@ -63,6 +69,16 @@ class LLMClient:
 
         if not isinstance(response.content, str):
             raise TypeError("Expected a text response from the LLM.")
+
+        finish_reason = response.response_metadata.get("finish_reason")
+
+        if finish_reason == "length" or not response.content.strip():
+            raise RuntimeError(
+                f"LLM returned an empty or truncated response. "
+                f"Model: {self.model_name}. "
+                f"Finish reason: {finish_reason}. "
+                f"Usage: {response.usage_metadata}"
+            )
 
         usage = response.usage_metadata or {}
 
