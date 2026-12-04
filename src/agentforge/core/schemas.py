@@ -1,3 +1,4 @@
+import re
 from enum import Enum
 from graphlib import CycleError, TopologicalSorter
 from typing import Self
@@ -120,3 +121,90 @@ class DeveloperOutput(BaseModel):
     )
 
     notes: list[str] = Field(default_factory=list)
+
+
+class ReviewSeverity(str, Enum):
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
+class ReviewIssue(BaseModel):
+    severity: ReviewSeverity
+
+    category: str = Field(min_length=1)
+
+    file_path: str | None = None
+
+    line_number: int | None = Field(
+        default=None,
+        ge=1,
+    )
+
+    description: str = Field(min_length=1)
+
+    recommendation: str = Field(min_length=1)
+
+
+class ReviewOutput(BaseModel):
+    task_id: str = Field(pattern=r"^T[1-9][0-9]*$")
+
+    approved: bool
+
+    summary: str = Field(min_length=1)
+
+    issues: list[ReviewIssue] = Field(
+        default_factory=list,
+        max_length=20,
+    )
+
+    @model_validator(mode="after")
+    def validate_approval(self) -> Self:
+
+        blocking_issues = any(
+            issue.severity
+            in {
+                ReviewSeverity.CRITICAL,
+                ReviewSeverity.HIGH,
+            }
+            for issue in self.issues
+        )
+
+        if self.approved == blocking_issues:
+            raise ValueError(
+                "Approval is inconsistent with the reported issue severities."
+            )
+
+        return self
+
+
+class TesterOutput(BaseModel):
+    task_id: str = Field(pattern=r"^T[1-9][0-9]*$")
+
+    summary: str = Field(min_length=1)
+
+    files: list[GeneratedFile] = Field(
+        min_length=1,
+        max_length=8,
+    )
+
+    covered_requirements: list[str] = Field(
+        min_length=1,
+    )
+
+    notes: list[str] = Field(
+        default_factory=list,
+    )
+
+    @model_validator(mode="after")
+    def validate_test_files(self) -> Self:
+
+        for file in self.files:
+            if not re.fullmatch(
+                r"tests/test_[A-Za-z0-9_]+\.py",
+                file.path,
+            ):
+                raise ValueError(f"Invalid test file path: {file.path}")
+
+        return self
