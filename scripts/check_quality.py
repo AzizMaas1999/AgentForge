@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+from agentforge.agents.debugger import DebuggerAgent
 from agentforge.agents.developer import DeveloperAgent
 from agentforge.agents.reviewer import ReviewerAgent
 from agentforge.agents.tester import TesterAgent
@@ -10,7 +11,9 @@ from agentforge.core.schemas import (
 )
 from agentforge.core.task_tracker import TaskTracker
 from agentforge.llm.client import LLMClient
+from agentforge.sandbox.runner import DockerSandbox
 from agentforge.tools.workspace import WorkspaceManager
+from agentforge.workflows.repair import repair_project
 
 
 def create_demo_plan() -> ProjectPlan:
@@ -223,7 +226,47 @@ def main():
 
     print(f"Ready for sandbox testing: {tracker.is_complete() and review_approved}")
 
-    print("Generated tests executed: False")
+    if tracker.is_complete() and review_approved:
+        sandbox = DockerSandbox(timeout=30)
+
+        debugger = DebuggerAgent(llm_client=client)
+
+        report = repair_project(
+            workspace=workspace,
+            plan=plan,
+            sandbox=sandbox,
+            debugger=debugger,
+            max_repairs=3,
+        )
+
+        final_approval = review_approved
+
+        if report.passed and report.repairs > 0:
+            review_task = next(
+                task for task in plan.tasks if task.assigned_to == AgentRole.REVIEWER
+            )
+
+            final_review, _ = reviewer.review(
+                task=review_task,
+                plan=plan,
+                context=workspace.get_context(),
+            )
+
+            final_approval = final_review.approved
+
+            print(f"Final review: {final_review.summary}")
+
+        print("\n--- FINAL VALIDATION ---")
+
+        print(f"Tests passed: {report.passed}")
+        print(f"Repairs: {report.repairs}")
+        print(f"Test executions: {len(report.runs)}")
+        print(f"Review approved: {final_approval}")
+
+        print(f"Application validated: {report.passed and final_approval}")
+
+    else:
+        print("Sandbox execution skipped because quality review was not approved.")
 
 
 if __name__ == "__main__":

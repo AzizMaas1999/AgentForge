@@ -208,3 +208,18 @@ class TesterOutput(BaseModel):
                 raise ValueError(f"Invalid test file path: {file.path}")
 
         return self
+
+
+class DebuggerOutput(BaseModel):
+    summary: str = Field(min_length=1)
+
+    root_cause: str = Field(min_length=1)
+
+    files: list[GeneratedFile] = Field(
+        min_length=1,
+        max_length=8,
+    )
+
+    notes: list[str] = Field(
+        default_factory=list,
+    )
